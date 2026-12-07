@@ -961,11 +961,6 @@ local function ApplyMasqueIcon(state, bar)
 			RemoveMasqueButton(key)
 		end
 
-		-- LibCandyBar still owns the icon slot when Masque is disabled.
-		if state.icon and iconPosition ~= "NONE" and bar.candyBarIconFrame then
-			bar.candyBarIconFrame:Show()
-		end
-
 		return
 	end
 
@@ -1141,8 +1136,9 @@ local function ApplyCandyBarSettings(state, bar)
 	end
 
 	local iconPosition = profile.behavior.iconPosition
+	local showIcon = icon ~= nil and iconPosition ~= "NONE"
 
-	if not icon or iconPosition == "NONE" then
+	if not showIcon then
 		if bar:GetIcon() then
 			bar:SetIcon(nil)
 		end
@@ -1155,6 +1151,9 @@ local function ApplyCandyBarSettings(state, bar)
 			bar:SetIcon(icon)
 		end
 	end
+
+	-- CandyBar reserves the icon slot according to visibility, even with no texture.
+	bar:SetIconVisibility(showIcon)
 end
 
 local function RefreshCandyBar(state)
@@ -1272,16 +1271,8 @@ local function AddOrUpdateBar(state)
 	bar:SetDuration(state.duration)
 	bar:Start()
 
-	-- LibCandyBar may recycle a bar whose previous state used an icon. Clear the
-	-- icon again while the bar is running so its icon slot and bar anchors are
-	-- fully collapsed for waiting bars and for the no-icon display option.
-	if not state.icon or GetProfileDB().behavior.iconPosition == "NONE" then
-		bar:SetIcon(nil)
-	end
-
-	-- LibCandyBar finalizes and shows its icon texture in Start(). Apply Masque
-	-- afterward so the original texture can be hidden without using that texture
-	-- as the Masque button's geometry.
+	-- Start applies CandyBar's icon layout. Masque then replaces the visible
+	-- texture while keeping the slot reserved for its button.
 	ApplyMasqueIcon(state, bar)
 
 	RefreshContainerVisibility()
@@ -1757,7 +1748,8 @@ function module:OnResTargetGUIDResolved(callback, casterGUID, targetGUID, caster
 		state.duration = casterInfo.castTime
 		state.startTime = casterInfo.endTime - casterInfo.castTime
 		state.icon = casterInfo.textureID
-		state.isCollision = targetInfo.fastestCasterGUID ~= nil
+		state.isCollision = targetInfo ~= nil
+			and targetInfo.fastestCasterGUID ~= nil
 			and (targetInfo.fastestCasterGUID ~= casterGUID or targetInfo.fastestResType ~= "SINGLE")
 		RefreshCandyBar(state)
 	end
